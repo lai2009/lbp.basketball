@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Basketball Tracker</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d; /* 60% Black area */
+            --gold-color: #d4af37; /* 23% Gold area */
+            --text-color: #f0f0f0; /* 17% White area */
+            --team-blue: #002f6c;
+            --team-blue-active: #4a90e2;
+            --team-red: #8b0000;
+            --team-red-active: #ff4d4d;
+            --racetrack-pattern: repeating-linear-gradient(
+                45deg,
+                #000,
+                #000 10px,
+                #d4af37 10px,
+                #d4af37 20px
+            );
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* Prevent text selection for better app feel */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 8px solid var(--gold-color);
+        }
+
+        /* Racetrack Border Effect */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border: 4px dashed var(--gold-color);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* --- Header & Scoreboard --- */
+        header {
+            height: 15vh;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 2px solid var(--gold-color);
+            background: linear-gradient(180deg, #1a1a1a 0%, #000 100%);
+            z-index: 2;
+        }
+
+        .score-box {
+            display: flex;
+            align-items: center;
+            font-size: 4rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+        }
+
+        .team-name {
+            font-size: 1.5rem;
+            margin: 0 20px;
+            color: var(--gold-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .blue-score { color: var(--team-blue-active); }
+        .red-score { color: var(--team-red-active); }
+
+        #stats-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--gold-color);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+            z-index: 10;
+        }
+        #stats-btn:active { transform: scale(0.95); }
+
+        /* --- Main Arena (Players) --- */
+        main {
+            flex: 1;
+            display: flex;
+            position: relative;
+        }
+
+        .team-panel {
+            flex: 1;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 15px;
+            align-content: center;
+        }
+
+        .team-panel.blue { background-color: rgba(0, 47, 108, 0.1); border-right: 1px solid var(--gold-color); }
+        .team-panel.red { background-color: rgba(139, 0, 0, 0.1); }
+
+        .player-btn {
+            background-color: #222; /* Inactive Dark */
+            color: #555;
+            border: 2px solid #444;
+            border-radius: 10px;
+            font-size: 3rem;
+            font-weight: 900;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            box-shadow: inset 0 0 15px #000;
+        }
+
+        /* Blue Team Active State */
+        .player-btn.blue-team.active {
+            background-color: var(--team-blue-active);
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 15px var(--team-blue-active);
+        }
+
+        /* Red Team Active State */
+        .player-btn.red-team.active {
+            background-color: var(--team-red-active);
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 15px var(--team-red-active);
+        }
+
+        .player-btn:active { transform: scale(0.95); }
+
+        /* --- Footer & Timer --- */
+        footer {
+            height: 18vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            border-top: 2px solid var(--gold-color);
+            position: relative;
+        }
+
+        .timer-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .timer-box {
+            background: #111;
+            border: 2px solid var(--gold-color);
+            color: var(--gold-color);
+            width: 120px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            font-family: 'Courier New', Courier, monospace;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.2);
+        }
+
+        .timer-label {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        .timer-controls {
+            display: flex;
+            gap: 20px;
+        }
+
+        .control-btn {
+            background: transparent;
+            border: 1px solid var(--gold-color);
+            color: var(--gold-color);
+            padding: 5px 15px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+        }
+        .control-btn:hover { background: var(--gold-color); color: #000; }
+
+        /* --- Modals (Popup) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            border: 2px solid var(--gold-color);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            min-width: 300px;
+        }
+
+        /* Input specific styles */
+        #data-input {
+            width: 100%;
+            padding: 15px;
+            font-size: 2rem;
+            text-align: center;
+            margin: 20px 0;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+        }
+
+        .modal-btns button {
+            padding: 10px 30px;
+            margin: 0 10px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+        }
+        .confirm-btn { background: var(--gold-color); color: #000; }
+        .cancel-btn { background: #555; color: #fff; }
+
+        /* Stats Table Styles */
+        #stats-modal .modal-content {
+            width: 95%;
+            height: 90%;
+            overflow: auto;
+            max-width: 1400px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: #fff;
+            font-size: 0.9rem;
+        }
+        th, td {
+            border: 1px solid #444;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: var(--gold-color);
+            color: #000;
+            position: sticky;
+            top: 0;
+        }
+        .row-blue { color: #aaaaff; }
+        .row-red { color: #ffaaaa; }
+
+        /* Helper for button hold animation (optional visual feedback) */
+        .pressing {
+            transform: scale(0.9);
+            border-color: var(--gold-color);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="score-box">
+            <span class="team-name" style="color:var(--team-blue-active)">BLUE</span>
+            <span id="score-blue" class="blue-score">0</span>
+        </div>
+        <div style="font-size: 2rem; color: var(--gold-color);">VS</div>
+        <div class="score-box">
+            <span id="score-red" class="red-score">0</span>
+            <span class="team-name" style="color:var(--team-red-active)">RED</span>
+        </div>
+        <button id="stats-btn">瀏覽數據</button>
+    </header>
+
+    <main>
+        <div class="team-panel blue" id="panel-blue">
+            </div>
+
+        <div class="team-panel red" id="panel-red">
+            </div>
+    </main>
+
+    <footer>
+        <div class="timer-container">
+            <div class="timer-box">
+                <span id="timer-left">10</span>
+                <span class="timer-label" id="label-left">MIN</span>
+            </div>
+            <div style="font-size: 3rem; align-self: center;">:</div>
+            <div class="timer-box">
+                <span id="timer-right">00</span>
+                <span class="timer-label" id="label-right">SEC</span>
+            </div>
+        </div>
+        <div class="timer-controls">
+            <button class="control-btn" onclick="toggleTimer()">暫停 / 開始</button>
+            <button class="control-btn" onclick="resetTimer()">重新開始</button>
+        </div>
+    </footer>
+
+    <div id="input-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 style="color: var(--gold-color);">輸入數據代碼</h2>
+            <p>球員: <span id="current-player-display" style="font-weight:bold; color: white;"></span></p>
+            <input type="number" id="data-input" placeholder="輸入 1-11" min="1" max="11">
+            <div class="modal-btns">
+                <button class="cancel-btn" onclick="closeInputModal()">取消</button>
+                <button class="confirm-btn" onclick="submitData()">確認</button>
+            </div>
+            <div style="margin-top: 15px; font-size: 0.8rem; color: #888; text-align: left;">
+                1:罰沒 2:罰進 3:兩沒 4:兩進<br>
+                5:三沒 6:三進 7:籃板 8:助攻<br>
+                9:抄截 10:阻攻 11:失誤
+            </div>
+        </div>
+    </div>
+
+    <div id="stats-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h2 style="margin:0; color: var(--gold-color);">比賽數據統計</h2>
+                <button class="cancel-btn" onclick="closeStatsModal()">關閉</button>
+            </div>
+            <div id="stats-table-container">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State & Data Structure ---
+        const totalTime = 600000; // 10 minutes in ms
+        let currentTime = totalTime;
+        let timerInterval = null;
+        let isRunning = false;
+
+        // Player Data Structure: Key = Team + Letter (e.g., 'blue-A')
+        // Stats: raw counts for codes 1-11
+        const players = {}; 
+        const teams = ['blue', 'red'];
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+
+        // Initialize Players
+        teams.forEach(team => {
+            letters.forEach((letter, index) => {
+                const id = `${team}-${letter}`;
+                players[id] = {
+                    team: team,
+                    id: letter,
+                    active: index < 5, // First 5 are active by default
+                    stats: {
+                        1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0, 10:0, 11:0
+                    },
+                    plusMinus: 0
+                };
+            });
+        });
+
+        // --- UI Initialization ---
+        function initUI() {
+            teams.forEach(team => {
+                const container = document.getElementById(`panel-${team}`);
+                letters.forEach(letter => {
+                    const btn = document.createElement('div');
+                    btn.className = `player-btn ${team}-team ${players[`${team}-${letter}`].active ? 'active' : ''}`;
+                    btn.textContent = letter;
+                    btn.id = `btn-${team}-${letter}`;
+                    
+                    // Interaction Events
+                    addInteractionEvents(btn, team, letter);
+                    
+                    container.appendChild(btn);
+                });
+            });
+            updateScoreboard();
+        }
+
+        // --- Interaction Handling (Long Press vs Click) ---
+        let pressTimer;
+        let isLongPress = false;
+        let currentEditingPlayer = null;
+
+        function addInteractionEvents(element, team, letter) {
+            const id = `${team}-${letter}`;
+
+            const startPress = (e) => {
+                e.preventDefault(); // Prevent text selection/context menu
+                isLongPress = false;
+                element.classList.add('pressing');
+                
+                pressTimer = setTimeout(() => {
+                    isLongPress = true;
+                    togglePlayerActive(id);
+                    element.classList.remove('pressing');
+                }, 1500); // 1.5 seconds
+            };
+
+            const endPress = (e) => {
+                clearTimeout(pressTimer);
+                element.classList.remove('pressing');
+                if (!isLongPress) {
+                    // It was a click
+                    if (players[id].active) {
+                        openInputModal(id);
+                    } else {
+                        // Optional: Shake or warn that player must be active to log stats?
+                        // For now, let's allow logging even if bench, or strict?
+                        // Strict interpretation: "點一下顯示...臨時欄位" implies button function.
+                        // I'll allow it for correction purposes, but logically stats usually happen on court.
+                        openInputModal(id); 
+                    }
+                }
+            };
+
+            element.addEventListener('mousedown', startPress);
+            element.addEventListener('mouseup', endPress);
+            element.addEventListener('touchstart', startPress);
+            element.addEventListener('touchend', endPress);
+            element.addEventListener('contextmenu', e => e.preventDefault());
+        }
+
+        function togglePlayerActive(playerId) {
+            players[playerId].active = !players[playerId].active;
+            const btn = document.getElementById(`btn-${playerId}`);
+            if (players[playerId].active) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        }
+
+        // --- Input Modal Logic ---
+        const inputModal = document.getElementById('input-modal');
+        const dataInput = document.getElementById('data-input');
+        
+        function openInputModal(playerId) {
+            currentEditingPlayer = playerId;
+            const p = players[playerId];
+            document.getElementById('current-player-display').textContent = 
+                `${p.team.toUpperCase()} - ${p.id}`;
+            dataInput.value = '';
+            inputModal.style.display = 'flex';
+            dataInput.focus();
+        }
+
+        function closeInputModal() {
+            inputModal.style.display = 'none';
+            currentEditingPlayer = null;
+        }
+
+        function submitData() {
+            const code = parseInt(dataInput.value);
+            if (isNaN(code) || code < 1 || code > 11) {
+                alert("請輸入 1 到 11 之間的數字");
+                return;
+            }
+
+            // Update Player Stats
+            const p = players[currentEditingPlayer];
+            p.stats[code]++;
+
+            // Handle Scoring & Plus/Minus
+            let pointsScored = 0;
+            if (code === 2) pointsScored = 1;
+            if (code === 4) pointsScored = 2;
+            if (code === 6) pointsScored = 3;
+
+            if (pointsScored > 0) {
+                updatePlusMinus(p.team, pointsScored);
+                updateScoreboard();
+            }
+
+            closeInputModal();
+        }
+
+        // --- Game Logic ---
+        function updatePlusMinus(scoringTeam, points) {
+            // Iterate all players
+            Object.values(players).forEach(player => {
+                if (player.active) {
+                    if (player.team === scoringTeam) {
+                        player.plusMinus += points;
+                    } else {
+                        player.plusMinus -= points;
+                    }
+                }
+            });
+        }
+
+        function calculateScore(team) {
+            let total = 0;
+            Object.values(players).forEach(p => {
+                if (p.team === team) {
+                    total += (p.stats[2] * 1) + (p.stats[4] * 2) + (p.stats[6] * 3);
+                }
+            });
+            return total;
+        }
+
+        function updateScoreboard() {
+            document.getElementById('score-blue').textContent = calculateScore('blue');
+            document.getElementById('score-red').textContent = calculateScore('red');
+        }
+
+        // --- Timer Logic ---
+        const timerLeft = document.getElementById('timer-left');
+        const timerRight = document.getElementById('timer-right');
+        const labelLeft = document.getElementById('label-left');
+        const labelRight = document.getElementById('label-right');
+
+        function updateTimerDisplay() {
+            if (currentTime > 10000) {
+                // > 10 seconds: MM : SS
+                const minutes = Math.floor(currentTime / 60000);
+                const seconds = Math.floor((currentTime % 60000) / 1000);
+                timerLeft.textContent = minutes.toString().padStart(2, '0');
+                timerRight.textContent = seconds.toString().padStart(2, '0');
+                labelLeft.textContent = "MIN";
+                labelRight.textContent = "SEC";
+            } else {
+                // <= 10 seconds: SS : MS
+                const seconds = Math.floor(currentTime / 1000);
+                const ms = Math.floor((currentTime % 1000) / 10); // show 2 digits for ms
+                timerLeft.textContent = seconds.toString().padStart(2, '0');
+                timerRight.textContent = ms.toString().padStart(2, '0');
+                labelLeft.textContent = "SEC";
+                labelRight.textContent = "MS";
+            }
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(timerInterval);
+                isRunning = false;
+            } else {
+                if (currentTime <= 0) return;
+                isRunning = true;
+                const startTime = Date.now() - (totalTime - currentTime);
+                timerInterval = setInterval(() => {
+                    currentTime = totalTime - (Date.now() - startTime);
+                    if (currentTime <= 0) {
+                        currentTime = 0;
+                        clearInterval(timerInterval);
+                        isRunning = false;
+                    }
+                    updateTimerDisplay();
+                }, 10); // Update every 10ms
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            currentTime = totalTime;
+            updateTimerDisplay();
+        }
+
+        // --- Statistics Logic ---
+        const statsModal = document.getElementById('stats-modal');
+        const statsBtn = document.getElementById('stats-btn');
+        const statsContainer = document.getElementById('stats-table-container');
+
+        statsBtn.addEventListener('click', showStats);
+
+        function closeStatsModal() {
+            statsModal.style.display = 'none';
+        }
+
+        function showStats() {
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>球員</th>
+                            <th>得分</th>
+                            <th>罰球%</th>
+                            <th>投籃%</th>
+                            <th>三分%</th>
+                            <th>籃板</th>
+                            <th>助攻</th>
+                            <th>抄截</th>
+                            <th>阻攻</th>
+                            <th>失誤</th>
+                            <th>正負值</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            // Sort logic: Maybe by team then name? Let's just do Blue A-L then Red A-L
+            const sortedKeys = Object.keys(players).sort(); // Happens to work blue-A then red-A naturally? No 'b' comes before 'r'. Yes.
+
+            sortedKeys.forEach(key => {
+                const p = players[key];
+                const s = p.stats;
+
+                // Calcs
+                const points = (s[2]) + (s[4]*2) + (s[6]*3);
+                
+                // FT% = Code 2 / (Code 1 + Code 2)
+                const ftAtt = s[1] + s[2];
+                const ftPct = ftAtt > 0 ? ((s[2] / ftAtt) * 100).toFixed(1) : "0.0";
+
+                // FG% = (4+6) / (3+4+5+6)
+                // Note: Standard FG usually includes 2pt and 3pt attempts.
+                const fgMake = s[4] + s[6];
+                const fgAtt = s[3] + s[4] + s[5] + s[6];
+                const fgPct = fgAtt > 0 ? ((fgMake / fgAtt) * 100).toFixed(1) : "0.0";
+
+                // 3PT% = 6 / (5+6)
+                const threeAtt = s[5] + s[6];
+                const threePct = threeAtt > 0 ? ((s[6] / threeAtt) * 100).toFixed(1) : "0.0";
+
+                const rowClass = p.team === 'blue' ? 'row-blue' : 'row-red';
+                const prefix = p.team === 'blue' ? '藍' : '紅';
+
+                html += `
+                    <tr class="${rowClass}">
+                        <td>${prefix}-${p.id}</td>
+                        <td>${points}</td>
+                        <td>${ftPct}% (${s[2]}/${ftAtt})</td>
+                        <td>${fgPct}% (${fgMake}/${fgAtt})</td>
+                        <td>${threePct}% (${s[6]}/${threeAtt})</td>
+                        <td>${s[7]}</td>
+                        <td>${s[8]}</td>
+                        <td>${s[9]}</td>
+                        <td>${s[10]}</td>
+                        <td>${s[11]}</td>
+                        <td>${p.plusMinus > 0 ? '+' : ''}${p.plusMinus}</td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table>`;
+            statsContainer.innerHTML = html;
+            statsModal.style.display = 'flex';
+        }
+
+        // Initialize on Load
+        initUI();
+        updateTimerDisplay();
+
+    </script>
+</body>
+</html>
